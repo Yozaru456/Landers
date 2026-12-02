@@ -1,0 +1,154 @@
+esphome:
+  name: lander-co2
+  friendly_name: Lander CO2
+
+esp32:
+  board: esp32dev
+  framework:
+    type: arduino
+
+# Enable logging
+logger:
+
+# Enable Home Assistant API
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+# Enable OTA updates over WiFi
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+  # Fallback-Hotspot, falls WLAN nicht erreichbar ist
+  ap:
+    ssid: "Lander-CO2 Fallback Hotspot"
+    password: !secret ap_password
+
+captive_portal:
+
+# Zwei getrennte Hardware-I2C-Busse auf dem ESP32
+i2c:
+  - id: bus_sensor
+    sda: GPIO21
+    scl: GPIO22
+    scan: true
+    frequency: 100kHz
+
+  - id: bus_oled
+    sda: GPIO18
+    scl: GPIO19
+    scan: true
+    frequency: 100kHz
+
+# Google Fonts werden beim Bauen in ESPHome automatisch geladen
+font:
+  - file: "gfonts://Roboto"
+    id: font_small
+    size: 12
+
+  - file: "gfonts://Roboto"
+    id: font_large
+    size: 28
+
+# CO2-Warn-LED an D16 (GPIO16) - auch in Home Assistant sichtbar
+output:
+  - platform: gpio
+    id: co2_led_output
+    pin: GPIO16
+
+light:
+  - platform: binary
+    id: co2_alert_led
+    name: "CO2 Warn-LED"
+    output: co2_led_output
+
+# Sensirion SCD40 / SCD41 (CO2, Temperatur, Luftfeuchtigkeit)
+sensor:
+  - platform: scd4x
+    i2c_id: bus_sensor
+    address: 0x62
+    update_interval: 10s
+    co2:
+      id: co2_value
+      name: "CO2"
+      on_value_range:
+        - above: 1000.0
+          then:
+            - light.turn_on: co2_alert_led
+        - below: 950.0
+          then:
+            - light.turn_off: co2_alert_led
+    temperature:
+      id: temp_value
+      name: "Temperatur"
+    humidity:
+      id: hum_value
+      name: "Luftfeuchtigkeit"
+
+  - platform: wifi_signal
+    name: "WLAN Signal"
+    update_interval: 60s
+
+# 0,96" SSD1306 OLED auf Wire1 (D18=SDA, D19=SCL) mit automatischem Seitenwechsel
+display:
+  - platform: ssd1306_i2c
+    id: lander_oled
+    i2c_id: bus_oled
+    model: "SSD1306 128x64"
+    address: 0x3C
+    pages:
+      - id: page_co2
+        lambda: |-
+          it.print(0, 0, id(font_small), "CO2");
+          it.print(127, 0, id(font_small), TextAlign::TOP_RIGHT, "1/3");
+          it.line(0, 15, 127, 15);
+          if (id(co2_value).has_state()) {
+            const float co2 = id(co2_value).state;
+            if (co2 >= 1400.0f) {
+              it.print(64, 0, id(font_small), TextAlign::TOP_CENTER, "ALARM!");
+            } else if (co2 >= 1000.0f) {
+              it.print(64, 0, id(font_small), TextAlign::TOP_CENTER, "LUEFTEN");
+            } else {
+              it.print(64, 0, id(font_small), TextAlign::TOP_CENTER, "OK");
+            }
+            it.printf(64, 24, id(font_large), TextAlign::TOP_CENTER, "%.0f", co2);
+            it.print(64, 52, id(font_small), TextAlign::TOP_CENTER, "ppm");
+          } else {
+            it.print(64, 32, id(font_small), TextAlign::TOP_CENTER, "Warte auf Sensor...");
+          }
+
+      - id: page_temp
+        lambda: |-
+          it.print(0, 0, id(font_small), "TEMPERATUR");
+          it.print(127, 0, id(font_small), TextAlign::TOP_RIGHT, "2/3");
+          it.line(0, 15, 127, 15);
+          if (id(temp_value).has_state()) {
+            it.printf(56, 26, id(font_large), TextAlign::TOP_CENTER, "%.1f", id(temp_value).state);
+            it.circle(100, 31, 3);
+            it.print(106, 26, id(font_large), "C");
+          } else {
+            it.print(64, 32, id(font_small), TextAlign::TOP_CENTER, "Warte auf Sensor...");
+          }
+
+      - id: page_hum
+        lambda: |-
+          it.print(0, 0, id(font_small), "LUFTFEUCHTE");
+          it.print(127, 0, id(font_small), TextAlign::TOP_RIGHT, "3/3");
+          it.line(0, 15, 127, 15);
+          if (id(hum_value).has_state()) {
+            it.printf(64, 26, id(font_large), TextAlign::TOP_CENTER, "%.1f %%", id(hum_value).state);
+          } else {
+            it.print(64, 32, id(font_small), TextAlign::TOP_CENTER, "Warte auf Sensor...");
+          }
+
+# Alle 4 Sekunden automatisch zur naechsten OLED-Seite springen
+interval:
+  - interval: 4s
+    then:
+      - display.page.show_next: lander_oled
+      - component.update: lander_oled

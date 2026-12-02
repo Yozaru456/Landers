@@ -7,6 +7,12 @@
 
 # Local credentials (never commit!)
 include/secrets.h
+esphome/secrets.yaml
+
+# ESPHome build artifacts & local venv
+esphome/.esphome/
+.esphome/
+.esphome-venv/
 
 # OS / Editor
 .DS_Store
