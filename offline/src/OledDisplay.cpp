@@ -1,7 +1,9 @@
 #include "OledDisplay.h"
 
 OledDisplay::OledDisplay(TwoWire& wire)
-    : wire_(wire), display_(OLED_WIDTH, OLED_HEIGHT, &wire, -1) {}
+    : wire_(wire),
+      // Keep shared I2C bus at I2C_CLOCK_HZ (100 kHz) instead of SSD1306's default 400 kHz
+      display_(OLED_WIDTH, OLED_HEIGHT, &wire, -1, I2C_CLOCK_HZ, I2C_CLOCK_HZ) {}
 
 uint8_t OledDisplay::detectAddress() {
     static constexpr uint8_t kAddresses[] = {0x3C, 0x3D};
@@ -15,11 +17,19 @@ uint8_t OledDisplay::detectAddress() {
 }
 
 bool OledDisplay::begin() {
+#if OLED_USE_SHARED_I2C
+    const int sdaPin = I2C_SDA_PIN;
+    const int sclPin = I2C_SCL_PIN;
+#else
+    const int sdaPin = OLED_SDA_PIN;
+    const int sclPin = OLED_SCL_PIN;
+#endif
+
     const uint8_t detected = detectAddress();
     if (detected == 0) {
-        Serial.printf("[OLED] WARNING: No display found on Wire1 (SDA=GPIO%d, SCL=GPIO%d, addr 0x3C/0x3D).\n",
-                      OLED_SDA_PIN,
-                      OLED_SCL_PIN);
+        Serial.printf("[OLED] WARNING: No display found (SDA=GPIO%d, SCL=GPIO%d, addr 0x3C/0x3D).\n",
+                      sdaPin,
+                      sclPin);
         ready_ = false;
         return false;
     }
@@ -32,14 +42,36 @@ bool OledDisplay::begin() {
     }
 
     ready_ = true;
+    enabled_ = true;
     display_.cp437(true);
     display_.setTextWrap(false);
     lastPageSwitchMs_ = millis();
     Serial.printf("[OLED] Ready at 0x%02X (SDA=GPIO%d, SCL=GPIO%d).\n",
                   address_,
-                  OLED_SDA_PIN,
-                  OLED_SCL_PIN);
+                  sdaPin,
+                  sclPin);
     return true;
+}
+
+void OledDisplay::nextPage() {
+    if (!ready_) {
+        return;
+    }
+    currentPage_ = (currentPage_ + 1) % kPageCount;
+    lastPageSwitchMs_ = millis();
+    lastRedrawMs_ = 0;  // Force immediate redraw
+}
+
+void OledDisplay::setEnabled(bool enabled) {
+    if (!ready_ || enabled_ == enabled) {
+        return;
+    }
+    enabled_ = enabled;
+    display_.ssd1306_command(enabled_ ? SSD1306_DISPLAYON : SSD1306_DISPLAYOFF);
+    if (enabled_) {
+        lastPageSwitchMs_ = millis();
+        lastRedrawMs_ = 0;
+    }
 }
 
 void OledDisplay::showStartup(const char* title, const char* subtitle) {
@@ -106,9 +138,9 @@ void OledDisplay::drawWaitingScreen() {
 
 void OledDisplay::drawCo2Page(uint16_t co2Ppm, unsigned long elapsedMs) {
     const char* status = "OK";
-    if (co2Ppm >= CO2_ALARM_PPM) {
+    if (co2Ppm >= CO2_ALARM_HIGH_PPM) {
         status = "ALARM!";
-    } else if (co2Ppm >= CO2_ALERT_HIGH_PPM) {
+    } else if (co2Ppm >= CO2_WARN_HIGH_PPM) {
         status = "LUEFTEN";
     }
 
@@ -176,7 +208,7 @@ void OledDisplay::update(bool hasReading,
                          uint16_t co2Ppm,
                          float temperatureC,
                          float humidityPct) {
-    if (!ready_) {
+    if (!ready_ || !enabled_) {
         return;
     }
 

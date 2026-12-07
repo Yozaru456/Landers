@@ -13,11 +13,15 @@ public:
     bool begin();
     void showStartup(const char* title, const char* subtitle);
     void update(bool hasReading, uint16_t co2Ppm, float temperatureC, float humidityPct);
+    void nextPage();
+    void setEnabled(bool enabled);
+    bool isEnabled() const { return enabled_; }
 
 private:
     TwoWire& wire_;
     Adafruit_SSD1306 display_;
     bool ready_ = false;
+    bool enabled_ = true;
     uint8_t address_ = 0x3C;
 
     uint8_t currentPage_ = 0;
@@ -26,7 +30,7 @@ private:
     bool showedWaiting_ = false;
 
     static constexpr uint8_t kPageCount = 3;
-    static constexpr unsigned long kRedrawIntervalMs = 500;
+    static constexpr unsigned long kRedrawIntervalMs = 250;
 
     uint8_t detectAddress();
     void drawHeader(const char* title, const char* badge, uint8_t pageIndex);
