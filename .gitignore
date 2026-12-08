@@ -1,9 +1,9 @@
-# PlatformIO
+# PlatformIO & IDE
 .pio/
 .vscode/
 
 # Local credentials (never commit!)
-include/secrets.h
+**/secrets.h
 esphome/secrets.yaml
 
 # ESPHome build artifacts & local venv

@@ -6,16 +6,16 @@ Eigenständige **Offline-Version** komplett **ohne WLAN, ohne MQTT und ohne Home
 
 - **Sensirion SCD40 / SCD41:** Misst alle ~5 Sekunden **CO2 (ppm)**, **Temperatur (°C)** und **Luftfeuchtigkeit (%)** inkl. automatischer Brownout-/IDLE-Recovery.
 - **0,96" SSD1306 OLED (128×64):** Teilt sich den I2C-Bus mit dem SCD4x (`0x3C` bzw. `0x3D` vs. `0x62`) und wechselt alle 4 Sekunden automatisch durch **CO2** (`OK` / `LUEFTEN` / `ALARM!`), **Temperatur** und **Luftfeuchtigkeit**.
-- **Common-Anode RGB-LED (CO2-Ampel):**
-  - Start-Selbsttest: **Rot → Grün → Blau**
-  - Aufwärmphase: sanftes **Blau**
-  - **< 1000 ppm:** **Grün**
-  - **1000 – 1300 ppm:** **Lila** *(Lüften!)*
-  - **> 1300 ppm:** **Rot** *(Alarm!)*
-  - Mit `50 ppm` Hysterese gegen Flackern.
+- **3× WS2812B / NeoPixel RGB-LEDs (`GPIO 10`, Stufen-CO2-Ampel):**
+  - Start-Selbsttest: **1× Grün → 2× Lila → 3× Rot**
+  - Aufwärmphase: **1 LED** sanft **Blau**
+  - **< 1000 ppm (OK):** **1 LED Grün**
+  - **1000 – 1300 ppm (Lüften):** **2 LEDs Lila**
+  - **> 1300 ppm (Alarm):** **alle 3 LEDs Rot**
+  - Mit `10 ppm` Hysterese gegen Flackern.
 - **Touch-Sensor (`GPIO 1`, z. B. TTP223):**
   - **Kurz antippen:** Sofort zur nächsten OLED-Seite springen (weckt auch aus dem Nachtmodus).
-  - **Gedrückt halten (~1,2 s):** **Nachtmodus** ein/aus (OLED & RGB-LED komplett aus, Sensor misst im Hintergrund weiter).
+  - **Gedrückt halten (~1,2 s):** **Nachtmodus** ein/aus (OLED & alle 3 LEDs komplett aus, Sensor misst im Hintergrund weiter).
 
 ---
 
@@ -23,14 +23,13 @@ Eigenständige **Offline-Version** komplett **ohne WLAN, ohne MQTT und ohne Home
 
 | Bauteil / Pin | C3 SuperMini Pin | Hinweis |
 | --- | --- | --- |
-| SCD4x `VDD` & OLED `VCC` | **`3V3`** | gemeinsame 3,3 V Versorgung (kurze Kabel!) |
-| SCD4x `GND` & OLED `GND` | **`GND`** | gemeinsame Masse |
-| SCD4x `SDA` & OLED `SDA` | **`GPIO 20`** | gemeinsamer I2C-Bus (`Wire`), da USB nativ läuft |
+| Externer `LM1117T-3,3` `VIN` (Pin 3) | **`5V`** | + `50–100 µF` Elko gegen `GND` |
+| SCD4x `VDD` & OLED `VCC` | **`3,3 V` vom LM1117 (Pin 2)** | + `100 µF` Elko gegen `GND` (entlastet C3-LDO!) |
+| Alle `GND` (C3, LM1117, SCD4x, OLED, LEDs, Touch) | **`GND`** | gemeinsame Masse |
+| SCD4x `SDA` & OLED `SDA` | **`GPIO 20`** | gemeinsamer I2C-Bus (`Wire`, fest `100 kHz`) |
 | SCD4x `SCL` & OLED `SCL` | **`GPIO 21`** | gemeinsamer I2C-Bus (`Wire`) |
-| RGB-LED Pin 4 (`+`, Common Anode) | **`3V3`** | Ecke mit grünem Dreieck (siehe `led-tricolor-rgb-pinout.jpg`) |
-| RGB-LED **Rot** (Pin 1) | **`GPIO 3`** | über **150–220 Ω** Vorwiderstand (active-LOW) |
-| RGB-LED **Grün** (Pin 2) | **`GPIO 4`** | über **68–150 Ω** Vorwiderstand (active-LOW) |
-| RGB-LED **Blau** (Pin 3) | **`GPIO 5`** | über **68–100 Ω** Vorwiderstand (active-LOW) |
+| WS2812B `5V` / `VDD` | **`5V`** | direkt vom USB-`5V`-Pin des C3 SuperMini |
+| WS2812B `DIN` (1. LED) | **`GPIO 10`** | über **`330 Ω`** Widerstand in Reihe (Pfeilrichtung beachten!) |
 | Touch-Sensor `VCC` / `GND` | **`3V3`** / **`GND`** | z. B. TTP223 |
 | Touch-Sensor `I/O` (`SIG`) | **`GPIO 1`** | Standard `TOUCH_ACTIVE_HIGH=1` |
 
@@ -48,9 +47,16 @@ Eigenständige **Offline-Version** komplett **ohne WLAN, ohne MQTT und ohne Home
 
 ## Einstellungen anpassen (`include/config.h`)
 
-- **`CO2_WARN_HIGH_PPM`** (`1000`) / **`CO2_WARN_LOW_PPM`** (`950`) – Schwelle für **Lila**
-- **`CO2_ALARM_HIGH_PPM`** (`1300`) / **`CO2_ALARM_LOW_PPM`** (`1250`) – Schwelle für **Rot**
+- **`CO2_WARN_HIGH_PPM`** (`1000`) / **`CO2_WARN_LOW_PPM`** (`990`) – Schwelle für **2 LEDs Lila**
+- **`CO2_ALARM_HIGH_PPM`** (`1300`) / **`CO2_ALARM_LOW_PPM`** (`1290`) – Schwelle für **3 LEDs Rot**
+- **`NEOPIXEL_BRIGHTNESS`** (`60`, `0–255`) – Helligkeit der WS2812B-LEDs
+- **`NEOPIXEL_ORDER_RGB`** (`0` = GRB für WS2812B, `1` = RGB für PL9823)
 - **`OLED_PAGE_INTERVAL_MS`** (`4000`) – Zeit pro OLED-Seite in ms
 - **`TOUCH_ACTIVE_HIGH`** (`1` für TTP223; auf `0` ändern, falls dein Touch-Modul `LOW` bei Berührung liefert)
 - **`TOUCH_LONG_PRESS_MS`** (`1200`) – Haltedauer für den Nachtmodus
 - **`SCD4X_LOW_POWER_MODE`** (`0` = 5 s Takt, `1` = 30 s Stromspar-Takt)
+
+---
+
+## Datenblätter & Pinouts
+Alle Pinout-Bilder, Schaltpläne und PDF-Datenblätter (ESP32-C3 SuperMini, WS2812B, LM1117) liegen zentral unter [`../docs/`](../docs/) (Übersicht: [`../docs/ESP32-C3-SuperMini-Datasheet.md`](../docs/ESP32-C3-SuperMini-Datasheet.md)).

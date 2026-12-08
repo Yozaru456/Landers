@@ -49,9 +49,32 @@
 #define OLED_PAGE_INTERVAL_MS 4000
 #endif
 
-// Tricolor RGB LED (Common Anode: Pin 4 -> 3V3, R/G/B via resistors -> GPIOs, active-LOW)
+// Addressable WS2812B / NeoPixel strip (e.g. 3 LEDs on GPIO 10 via 330 Ohm)
+#ifndef ENABLE_NEOPIXEL
+#define ENABLE_NEOPIXEL 1
+#endif
+
+#ifndef NEOPIXEL_PIN
+#define NEOPIXEL_PIN 10
+#endif
+
+#ifndef NEOPIXEL_COUNT
+#define NEOPIXEL_COUNT 3
+#endif
+
+// Overall NeoPixel brightness (0..255; ~60 is bright indoors without glaring)
+#ifndef NEOPIXEL_BRIGHTNESS
+#define NEOPIXEL_BRIGHTNESS 60
+#endif
+
+// 0 = GRB (standard WS2812B), 1 = RGB (PL9823)
+#ifndef NEOPIXEL_ORDER_RGB
+#define NEOPIXEL_ORDER_RGB 0
+#endif
+
+// Legacy 3-pin Common-Anode RGB LED (used only when ENABLE_NEOPIXEL=0 and ENABLE_RGB_LED=1)
 #ifndef ENABLE_RGB_LED
-#define ENABLE_RGB_LED 1
+#define ENABLE_RGB_LED 0
 #endif
 
 #ifndef RGB_LED_COMMON_ANODE
@@ -89,13 +112,13 @@
 #define TOUCH_LONG_PRESS_MS 1200
 #endif
 
-// CO2 thresholds (with 50 ppm hysteresis to avoid flickering)
+// CO2 thresholds (tight 10 ppm hysteresis for fast stage transitions without flicker)
 #ifndef CO2_WARN_HIGH_PPM
 #define CO2_WARN_HIGH_PPM 1000
 #endif
 
 #ifndef CO2_WARN_LOW_PPM
-#define CO2_WARN_LOW_PPM 950
+#define CO2_WARN_LOW_PPM 990
 #endif
 
 #ifndef CO2_ALARM_HIGH_PPM
@@ -103,5 +126,5 @@
 #endif
 
 #ifndef CO2_ALARM_LOW_PPM
-#define CO2_ALARM_LOW_PPM 1250
+#define CO2_ALARM_LOW_PPM 1290
 #endif

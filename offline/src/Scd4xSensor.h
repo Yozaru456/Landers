@@ -35,7 +35,7 @@ private:
     uint8_t consecutiveErrors_ = 0;
 
     static constexpr unsigned long kInitRetryIntervalMs = 10000;
-    static constexpr unsigned long kPollIntervalMs = 2500;
+    static constexpr unsigned long kPollIntervalMs = 500;
 #if SCD4X_LOW_POWER_MODE
     static constexpr unsigned long kReadingTimeoutMs = 65000;
 #else

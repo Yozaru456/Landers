@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <Wire.h>
 
+#include "NeoPixelStrip.h"
 #include "OledDisplay.h"
 #include "RgbLed.h"
 #include "Scd4xSensor.h"
@@ -16,7 +17,9 @@ OledDisplay oledDisplay(Wire);
 OledDisplay oledDisplay(Wire1);
 #endif
 
-#if ENABLE_RGB_LED
+#if ENABLE_NEOPIXEL
+NeoPixelStrip neoPixelStrip;
+#elif ENABLE_RGB_LED
 RgbLed rgbLed;
 #elif CO2_ALERT_LED_PIN >= 0
 bool co2AlertActive = false;
@@ -36,7 +39,9 @@ void setOutputsEnabled(bool enabled) {
     outputsEnabled = enabled;
     oledDisplay.setEnabled(enabled);
 
-#if ENABLE_RGB_LED
+#if ENABLE_NEOPIXEL
+    neoPixelStrip.setEnabled(enabled);
+#elif ENABLE_RGB_LED
     rgbLed.setEnabled(enabled);
 #elif CO2_ALERT_LED_PIN >= 0
     digitalWrite(CO2_ALERT_LED_PIN, (enabled && co2AlertActive) ? HIGH : LOW);
@@ -48,7 +53,9 @@ void setOutputsEnabled(bool enabled) {
 }
 
 void setupIndicators() {
-#if ENABLE_RGB_LED
+#if ENABLE_NEOPIXEL
+    neoPixelStrip.begin();
+#elif ENABLE_RGB_LED
     rgbLed.begin();
 #elif CO2_ALERT_LED_PIN >= 0
     pinMode(CO2_ALERT_LED_PIN, OUTPUT);
@@ -69,7 +76,9 @@ void setupIndicators() {
 }
 
 void updateIndicators() {
-#if ENABLE_RGB_LED
+#if ENABLE_NEOPIXEL
+    neoPixelStrip.updateForCo2(scd4xSensor.hasValidReading(), scd4xSensor.co2Ppm());
+#elif ENABLE_RGB_LED
     rgbLed.updateForCo2(scd4xSensor.hasValidReading(), scd4xSensor.co2Ppm());
 #elif CO2_ALERT_LED_PIN >= 0
     if (!scd4xSensor.hasValidReading()) {

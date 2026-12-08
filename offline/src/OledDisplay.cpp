@@ -223,6 +223,11 @@ void OledDisplay::update(bool hasReading,
     showedWaiting_ = false;
     const unsigned long now = millis();
 
+    if (co2Ppm != lastCo2Ppm_) {
+        lastCo2Ppm_ = co2Ppm;
+        lastRedrawMs_ = 0;  // Redraw immediately when a new sensor sample arrives
+    }
+
     if (now - lastPageSwitchMs_ >= OLED_PAGE_INTERVAL_MS) {
         lastPageSwitchMs_ = now;
         currentPage_ = (currentPage_ + 1) % kPageCount;

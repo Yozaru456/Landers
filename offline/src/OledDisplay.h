@@ -25,6 +25,7 @@ private:
     uint8_t address_ = 0x3C;
 
     uint8_t currentPage_ = 0;
+    uint16_t lastCo2Ppm_ = 0;
     unsigned long lastPageSwitchMs_ = 0;
     unsigned long lastRedrawMs_ = 0;
     bool showedWaiting_ = false;
